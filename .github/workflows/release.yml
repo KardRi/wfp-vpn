@@ -1,0 +1,79 @@
+name: Release WfpVPN
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Build wfpvpn.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          go build -trimpath -ldflags="-s -w" -o dist\wfpvpn.exe .\cmd\wfpvpn
+
+      - name: Stage pre-signed Wintun and WinDivert & build ZIP
+        shell: pwsh
+        run: |
+          $tag = if ("${{ inputs.tag }}" -ne "") { "${{ inputs.tag }}" } elseif ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "dev" }
+          $dl = Join-Path $env:RUNNER_TEMP "deps"
+          $stage = Join-Path "dist" "stage"
+          New-Item -ItemType Directory -Force -Path $dl, $stage, "$stage\configs", "$stage\THIRD_PARTY_LICENSES" | Out-Null
+
+          curl.exe -fL "https://www.wintun.net/builds/wintun-0.14.1.zip" -o "$dl\wintun.zip"
+          Expand-Archive -Path "$dl\wintun.zip" -DestinationPath "$dl\wintun" -Force
+
+          curl.exe -fL "https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip" -o "$dl\windivert.zip"
+          Expand-Archive -Path "$dl\windivert.zip" -DestinationPath "$dl\windivert" -Force
+
+          Copy-Item "dist\wfpvpn.exe" "$stage\wfpvpn.exe"
+          Copy-Item "$dl\wintun\wintun\bin\amd64\wintun.dll" "$stage\wintun.dll"
+          Copy-Item "$dl\windivert\WinDivert-2.2.2-A\x64\WinDivert.dll" "$stage\WinDivert.dll"
+          Copy-Item "$dl\windivert\WinDivert-2.2.2-A\x64\WinDivert64.sys" "$stage\WinDivert64.sys"
+          Copy-Item "$dl\windivert\WinDivert-2.2.2-A\LICENSE" "$stage\THIRD_PARTY_LICENSES\WinDivert-LICENSE.txt"
+          Copy-Item "configs\wg.conf.example" "$stage\configs\wg.conf.example"
+          Copy-Item "README.md" "$stage\README.md"
+
+          $zipPath = "dist\wfpvpn-$tag-windows-amd64.zip"
+          Compress-Archive -Path "$stage\*" -DestinationPath $zipPath -Force
+          Remove-Item -Recurse -Force $stage
+
+          Get-FileHash "dist\wfpvpn.exe", $zipPath -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)" } |
+            Set-Content -Path "dist\SHA256SUMS.txt" -Encoding ASCII
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: WfpVPN ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/wfpvpn.exe
+            dist/wfpvpn-*-windows-amd64.zip
+            dist/SHA256SUMS.txt

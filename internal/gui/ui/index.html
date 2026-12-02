@@ -1,0 +1,546 @@
+<!-- File: internal/gui/ui/index.html — Single-page WfpVPN desktop control UI served over loopback by internal/gui/server.go -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>WfpVPN — Per-App WireGuard Control</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131b31;
+    --panel2: #192340;
+    --border: #263459;
+    --text: #e6ecf8;
+    --muted: #8f9ec2;
+    --accent: #4f8cff;
+    --accent2: #2dd4bf;
+    --danger: #f43f5e;
+    --warn: #f59e0b;
+    --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at top right, #162244, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(11, 16, 32, 0.85);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: 0.2px; }
+  .badge {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--muted);
+  }
+  .badge.ok { color: var(--ok); border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.12); }
+  .badge.warn { color: var(--warn); border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.12); }
+  .badge.run { color: var(--accent2); border-color: rgba(45,212,191,0.4); background: rgba(45,212,191,0.12); }
+  .actions { display: flex; gap: 10px; align-items: center; }
+  button {
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  button:hover { background: #213057; border-color: #3a4f86; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #3b78eb; }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  button.danger:hover { background: #e11d48; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  main {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 20px 24px 36px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .card.full { grid-column: 1 / -1; }
+  .card h2 {
+    margin: 0;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+  input[type="text"], select, textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  textarea {
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 12px;
+    min-height: 185px;
+    resize: vertical;
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .seg-btn {
+    padding: 10px 12px;
+    text-align: left;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .seg-btn.active {
+    border-color: var(--accent);
+    background: rgba(79, 140, 255, 0.16);
+  }
+  .seg-btn .title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .seg-btn .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .checks { display: flex; gap: 18px; flex-wrap: wrap; }
+  .check {
+    display: flex; flex-direction: row; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--text); cursor: pointer;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 32px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 999px; padding: 5px 10px; font-size: 12px;
+  }
+  .chip button {
+    border: none; background: transparent; color: var(--muted);
+    padding: 0 2px; font-size: 14px; line-height: 1;
+  }
+  .chip button:hover { color: var(--danger); background: transparent; }
+  .row { display: flex; gap: 8px; }
+  .proc-list {
+    max-height: 250px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .proc-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(38,52,89,0.5);
+    gap: 10px;
+    font-size: 12px;
+  }
+  .proc-item:last-child { border-bottom: none; }
+  .proc-path { color: var(--muted); font-size: 11px; word-break: break-all; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
+  pre.logs {
+    margin: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: #b8c7e8;
+    max-height: 210px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+  }
+  .err { color: var(--danger); font-size: 12px; }
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>WfpVPN</h1>
+    <span id="adminBadge" class="badge">Checking Admin...</span>
+    <span id="stateBadge" class="badge">stopped</span>
+  </div>
+  <div class="actions">
+    <button id="selfTestBtn" onclick="runSelfTest()">Run Self-Test</button>
+    <button id="toggleBtn" class="primary" onclick="toggleVPN()">Start VPN</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Tunnel Mode &amp; WireGuard Config</h2>
+    <div class="segmented">
+      <button type="button" id="modeNicBtn" class="seg-btn" onclick="setMode('nic')">
+        <div class="title">Mode A — Virtual NIC</div>
+        <div class="sub">Wintun adapter + split routes + bypass netstack</div>
+      </button>
+      <button type="button" id="modeNicLessBtn" class="seg-btn active" onclick="setMode('nicless')">
+        <div class="title">Mode B — NIC-Less</div>
+        <div class="sub">WinDivert WFP interception + L3 NAT (no NIC)</div>
+      </button>
+    </div>
+
+    <div class="grid2">
+      <label>
+        IPv6 Policy (v1 IPv4-first, IPv6-ready)
+        <select id="ipv6Policy">
+          <option value="block">Block IPv6 Leaks (Recommended for IPv4)</option>
+          <option value="tunnel">Tunnel IPv6 (Dual-Stack)</option>
+          <option value="bypass">Bypass IPv6</option>
+        </select>
+      </label>
+      <label>
+        Outside AllowedIPs
+        <select id="nonAllowedPolicy">
+          <option value="drop">Drop (Strict)</option>
+          <option value="bypass">Send to Default Gateway (Bypass)</option>
+        </select>
+      </label>
+    </div>
+
+    <label>
+      Wintun Adapter Name (Mode A)
+      <input type="text" id="adapterName" value="WfpVPN" />
+    </label>
+
+    <div class="checks">
+      <label class="check"><input type="checkbox" id="matchChildren" checked /> Match child processes</label>
+      <label class="check"><input type="checkbox" id="dnsRedirect" checked /> Redirect target UDP:53 DNS</label>
+    </div>
+
+    <div class="row">
+      <input type="text" id="configPath" placeholder="configs\wg.conf" />
+      <button onclick="loadConfig()">Reload</button>
+      <button onclick="saveConfig()">Save</button>
+    </div>
+    <textarea id="configText" spellcheck="false" placeholder="[Interface]&#10;PrivateKey = ..."></textarea>
+    <div id="actionMsg" class="err"></div>
+  </section>
+
+  <section class="card">
+    <h2>
+      <span>Target Applications</span>
+      <button onclick="refreshProcesses()">Refresh Apps</button>
+    </h2>
+    <div id="targetChips" class="chips"></div>
+    <div class="row">
+      <input type="text" id="manualExe" placeholder="C:\Windows\System32\curl.exe or chrome.exe" />
+      <button onclick="addManualTarget()">Add App</button>
+    </div>
+    <input type="text" id="procSearch" placeholder="Filter running apps..." oninput="renderProcesses()" />
+    <div id="procList" class="proc-list"></div>
+  </section>
+
+  <section class="card full">
+    <h2>
+      <span>Live Telemetry &amp; Logs</span>
+      <span id="nicInfo" class="badge">NIC: —</span>
+    </h2>
+    <div class="stats-grid">
+      <div class="stat"><div class="k">Tunneled Pkts</div><div class="v" id="stTun">0</div></div>
+      <div class="stat"><div class="k">Bypassed Pkts</div><div class="v" id="stByp">0</div></div>
+      <div class="stat"><div class="k">WG TX Bytes</div><div class="v" id="stTx">0</div></div>
+      <div class="stat"><div class="k">WG RX Bytes</div><div class="v" id="stRx">0</div></div>
+      <div class="stat"><div class="k">DNS Redirected</div><div class="v" id="stDns">0</div></div>
+      <div class="stat"><div class="k">WFP Filters</div><div class="v" id="stWfp">0</div></div>
+    </div>
+    <pre id="logs" class="logs">Waiting for events...</pre>
+  </section>
+</main>
+
+<script>
+const params = new URLSearchParams(location.search);
+let token = params.get("token") || sessionStorage.getItem("wfpvpn_token") || "";
+if (token) sessionStorage.setItem("wfpvpn_token", token);
+
+let currentMode = "nicless";
+let currentState = "stopped";
+let targetApps = [];
+let runningProcs = [];
+
+function headers(extra = {}) {
+  return Object.assign({ "X-WfpVPN-Token": token }, extra);
+}
+
+async function api(path, opts = {}) {
+  opts.headers = headers(opts.headers || {});
+  const res = await fetch(path, opts);
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch { data = { error: text }; }
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+
+function setMode(m) {
+  currentMode = m;
+  document.getElementById("modeNicBtn").classList.toggle("active", m === "nic");
+  document.getElementById("modeNicLessBtn").classList.toggle("active", m === "nicless");
+}
+
+function renderTargets() {
+  const el = document.getElementById("targetChips");
+  el.innerHTML = "";
+  if (targetApps.length === 0) {
+    el.innerHTML = '<span style="color:var(--muted);font-size:12px;">No apps selected yet — add below.</span>';
+    return;
+  }
+  for (const app of targetApps) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const span = document.createElement("span");
+    span.textContent = app;
+    const btn = document.createElement("button");
+    btn.textContent = "×";
+    btn.onclick = () => { targetApps = targetApps.filter(x => x !== app); renderTargets(); };
+    chip.append(span, btn);
+    el.appendChild(chip);
+  }
+}
+
+function addTarget(path) {
+  const clean = (path || "").trim();
+  if (!clean) return;
+  if (!targetApps.includes(clean)) {
+    targetApps.push(clean);
+    renderTargets();
+  }
+}
+
+function addManualTarget() {
+  const inp = document.getElementById("manualExe");
+  addTarget(inp.value);
+  inp.value = "";
+}
+
+function renderProcesses() {
+  const q = document.getElementById("procSearch").value.toLowerCase();
+  const list = document.getElementById("procList");
+  list.innerHTML = "";
+  const filtered = runningProcs.filter(p =>
+    p.exePath.toLowerCase().includes(q) || p.baseName.toLowerCase().includes(q)
+  );
+  for (const p of filtered.slice(0, 80)) {
+    const row = document.createElement("div");
+    row.className = "proc-item";
+    const info = document.createElement("div");
+    const title = document.createElement("div");
+    title.textContent = p.baseName + " (" + p.socketCount + " sockets)";
+    const sub = document.createElement("div");
+    sub.className = "proc-path";
+    sub.textContent = p.exePath;
+    info.append(title, sub);
+    const btn = document.createElement("button");
+    btn.textContent = "+ Route";
+    btn.onclick = () => addTarget(p.exePath);
+    row.append(info, btn);
+    list.appendChild(row);
+  }
+}
+
+async function refreshProcesses() {
+  try {
+    const data = await api("/api/processes");
+    runningProcs = data.processes || [];
+    renderProcesses();
+  } catch (e) {
+    document.getElementById("actionMsg").textContent = e.message;
+  }
+}
+
+async function loadConfig() {
+  try {
+    const path = document.getElementById("configPath").value.trim();
+    const data = await api("/api/config?path=" + encodeURIComponent(path));
+    document.getElementById("configPath").value = data.path || path;
+    document.getElementById("configText").value = data.content || "";
+    document.getElementById("actionMsg").textContent = "";
+  } catch (e) {
+    document.getElementById("actionMsg").textContent = e.message;
+  }
+}
+
+async function saveConfig() {
+  try {
+    const path = document.getElementById("configPath").value.trim();
+    const content = document.getElementById("configText").value;
+    await api("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path, content })
+    });
+    document.getElementById("actionMsg").style.color = "var(--ok)";
+    document.getElementById("actionMsg").textContent = "Saved " + path;
+  } catch (e) {
+    document.getElementById("actionMsg").style.color = "var(--danger)";
+    document.getElementById("actionMsg").textContent = e.message;
+  }
+}
+
+async function toggleVPN() {
+  const msg = document.getElementById("actionMsg");
+  msg.style.color = "var(--danger)";
+  msg.textContent = "";
+  try {
+    if (currentState === "running") {
+      await api("/api/stop", { method: "POST" });
+    } else {
+      await api("/api/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          configPath: document.getElementById("configPath").value.trim(),
+          configText: document.getElementById("configText").value,
+          mode: currentMode,
+          ipv6Policy: document.getElementById("ipv6Policy").value,
+          nonAllowedPolicy: document.getElementById("nonAllowedPolicy").value,
+          adapterName: document.getElementById("adapterName").value.trim(),
+          matchChildren: document.getElementById("matchChildren").checked,
+          dnsRedirect: document.getElementById("dnsRedirect").checked,
+          targetApps: targetApps
+        })
+      });
+    }
+    await refreshStatus();
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+}
+
+async function runSelfTest() {
+  const btn = document.getElementById("selfTestBtn");
+  const msg = document.getElementById("actionMsg");
+  btn.disabled = true;
+  msg.style.color = "var(--muted)";
+  msg.textContent = "Running loop-free WireGuard self-test...";
+  try {
+    const res = await api("/api/selftest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        configPath: document.getElementById("configPath").value.trim(),
+        configText: document.getElementById("configText").value,
+        ipv6Policy: document.getElementById("ipv6Policy").value
+      })
+    });
+    msg.style.color = "var(--ok)";
+    msg.textContent = "Self-test HTTP " + res.statusCode + " (" + res.body + ") via " + (res.physicalNic || "loopback");
+    await refreshLogs();
+  } catch (e) {
+    msg.style.color = "var(--danger)";
+    msg.textContent = "Self-test failed: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function refreshStatus() {
+  try {
+    const s = await api("/api/status");
+    currentState = s.state;
+    const adminB = document.getElementById("adminBadge");
+    adminB.textContent = s.isAdmin ? "Admin OK" : "Not Admin (Read-Only)";
+    adminB.className = "badge " + (s.isAdmin ? "ok" : "warn");
+
+    const stateB = document.getElementById("stateBadge");
+    stateB.textContent = s.state;
+    stateB.className = "badge " + (s.state === "running" ? "run" : "");
+
+    const tBtn = document.getElementById("toggleBtn");
+    tBtn.textContent = s.state === "running" ? "Stop VPN" : "Start VPN";
+    tBtn.className = s.state === "running" ? "danger" : "primary";
+
+    document.getElementById("stTun").textContent = s.packetStats?.TunneledPackets ?? 0;
+    document.getElementById("stByp").textContent = s.packetStats?.BypassedPackets ?? 0;
+    document.getElementById("stDns").textContent = s.packetStats?.DNSRedirected ?? 0;
+    document.getElementById("stWfp").textContent = s.wfpFilterCount ?? 0;
+    let tx = 0, rx = 0;
+    for (const p of (s.peers || [])) { tx += p.TxBytes || 0; rx += p.RxBytes || 0; }
+    document.getElementById("stTx").textContent = tx;
+    document.getElementById("stRx").textContent = rx;
+
+    document.getElementById("nicInfo").textContent = s.physicalNic
+      ? ("Physical NIC: " + s.physicalNic + " (idx " + s.physicalIfIndex + ")")
+      : "NIC: —";
+  } catch (e) {
+    document.getElementById("actionMsg").textContent = e.message;
+  }
+}
+
+async function refreshLogs() {
+  try {
+    const d = await api("/api/logs");
+    const pre = document.getElementById("logs");
+    pre.textContent = (d.logs && d.logs.length) ? d.logs.join("\n") : "No logs yet.";
+  } catch {}
+}
+
+(async function init() {
+  renderTargets();
+  await refreshStatus();
+  try {
+    const initInfo = await api("/api/init");
+    if (initInfo.defaultConfigPath) {
+      document.getElementById("configPath").value = initInfo.defaultConfigPath;
+      await loadConfig();
+    }
+  } catch {}
+  await refreshProcesses();
+  await refreshLogs();
+  setInterval(refreshStatus, 1500);
+  setInterval(refreshLogs, 2000);
+})();
+</script>
+</body>
+</html>

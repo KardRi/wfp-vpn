@@ -1,0 +1,16 @@
+# Copy to wg.conf and replace keys/endpoint with your WireGuard peer details.
+# configs/*.conf is gitignored so your private keys are never committed.
+
+[Interface]
+PrivateKey = REPLACE_WITH_BASE64_PRIVATE_KEY
+# Both IPv4 and IPv6 are parsed and preserved; v1 activates IPv4-only when -ipv6=block (default).
+Address = 10.66.66.2/32, fd42:42:42::2/64
+DNS = 1.1.1.1, 2606:4700:4700::1111
+MTU = 1420
+
+[Peer]
+PublicKey = REPLACE_WITH_BASE64_PEER_PUBLIC_KEY
+# PresharedKey = OPTIONAL_BASE64_PRESHARED_KEY
+Endpoint = 203.0.113.10:51820
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25
